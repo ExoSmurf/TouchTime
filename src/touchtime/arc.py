@@ -1,0 +1,54 @@
+"""Throw a ball and it draws a parabola. Newton did the hard part, we just fit the curve.
+
+Give it a few blobs and it tells you where the ball was, or where it is about to be.
+"""
+
+from dataclasses import dataclass
+from math import hypot
+
+import numpy as np
+
+from touchtime.ball import Blob
+
+# Close to the camera the ball is big and wobbly, so big balls get more forgiveness.
+MAX_MISS_PX = 5.0
+MAX_MISS_DIAMETERS = 0.3
+
+
+@dataclass(frozen = True)
+class Arc:
+    origin: float
+    x: np.ndarray
+    y: np.ndarray
+
+    @classmethod
+    def through(cls, blobs: list[Blob]) -> "Arc":
+        origin = blobs[-1].t
+        times = [blob.t - origin for blob in blobs]
+        degree = min(2, len(blobs) - 1)
+        x = np.polyfit(times, [blob.x for blob in blobs], degree)
+        y = np.polyfit(times, [blob.y for blob in blobs], degree)
+        return cls(origin, x, y)
+
+    def at(self, t: float | np.ndarray) -> np.ndarray:
+        since = t - self.origin
+        return np.stack([np.polyval(self.x, since), np.polyval(self.y, since)], axis = -1)
+
+    def velocity(self, t: float) -> np.ndarray:
+        since = t - self.origin
+        return np.array([np.polyval(np.polyder(self.x), since), np.polyval(np.polyder(self.y), since)])
+
+    def closest(self, frame: list[Blob]) -> tuple[Blob, float]:
+        """The best blob in the frame and how badly it missed the arc."""
+        x, y = self.at(frame[0].t)
+
+        def miss(blob: Blob) -> float:
+            return hypot(blob.x - x, blob.y - y)
+
+        blob = min(frame, key = miss)
+        return blob, miss(blob)
+
+    def hit(self, frame: list[Blob]) -> Blob | None:
+        blob, miss = self.closest(frame)
+        allowed = max(MAX_MISS_PX, MAX_MISS_DIAMETERS * blob.diameter)
+        return blob if miss < allowed else None
