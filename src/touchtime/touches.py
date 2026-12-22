@@ -1,0 +1,121 @@
+"""Balls do not change their mind mid-air. If the path suddenly turns, somebody touched it.
+
+So: take two flights, extend both, see if they meet. If they do, and the ball clearly changed
+its speed there, that is a touch. Or the floor. Or the net. We are working on it xd
+"""
+
+from dataclasses import dataclass
+from itertools import pairwise
+
+import numpy as np
+
+from touchtime.ball import Blob
+from touchtime.contact import Contact, measure_contact
+from touchtime.flight import Flight
+
+# How long the ball can hide between two flights
+MAX_HIDDEN_S = 0.35
+
+# How far apart the two paths can be and still count as meeting
+MAX_MISS_DIAMETERS = 1.0
+
+# Ball diameters per second. A smaller change is just the same flight, cut in half
+MIN_SPEED_CHANGE = 25.0
+
+# How much of the flight we measure on each side of the touch
+MEASURED_SIDE_S = 0.2
+
+# If we lost the ball for longer than this, we admit it instead of making a number up
+MAX_BLIND_S = 0.05
+
+
+@dataclass(frozen = True)
+class Touch:
+    t: float
+    x: float
+    y: float
+    # None when somebody stood in front of the ball
+    contact: Contact | None
+    before: Flight
+    after: Flight
+
+
+@dataclass(frozen = True)
+class Meeting:
+    # Two flights that bump into each other at time `t`. Maybe a touch, maybe not yet
+    before: Flight
+    after: Flight
+    t: float
+    miss: float
+
+
+def find_meeting(before: Flight, after: Flight) -> Meeting | None:
+    # Do these two flights meet? If yes, when, and how badly did they miss each other
+    hidden = after.start - before.end
+    if not 0 < hidden < MAX_HIDDEN_S:
+        return None
+
+    incoming, outgoing = before.last_arc(), after.first_arc()
+
+    # walk along both paths, 1 ms at a time, and find the moment they are the closest
+    times = np.arange(before.end - MAX_BLIND_S, after.start + MAX_BLIND_S, 0.001)
+    distances = np.linalg.norm(outgoing.at(times) - incoming.at(times), axis = 1)
+    t, miss = float(times[distances.argmin()]), float(distances.min())
+
+    speed_change = np.linalg.norm(outgoing.velocity(t) - incoming.velocity(t))
+    diameter = min(before.diameter, after.diameter)
+
+    if miss > MAX_MISS_DIAMETERS * diameter or speed_change < MIN_SPEED_CHANGE * diameter:
+        return None
+
+    return Meeting(before, after, t, miss)
+
+
+def ball_path(meeting: Meeting, frames: list[list[Blob]]) -> list[Blob]:
+    # The ball just before, during and just after the touch
+    before, after = meeting.before, meeting.after
+    incoming, outgoing = before.last_arc(), after.first_arc()
+
+    during = []
+    for frame in frames:
+        if before.end < frame[0].t < after.start:
+            candidates = [incoming.closest(frame), outgoing.closest(frame)]
+            blob, miss = min(candidates, key = lambda candidate: candidate[1])
+
+            # too far from both paths, so probably a hand or a shoe again
+            if miss < before.diameter / 2:
+                during.append(blob)
+
+    path = [*before.blobs, *during, *after.blobs]
+    return [blob for blob in path if abs(blob.t - meeting.t) <= MEASURED_SIDE_S]
+
+
+def measure_touch(meeting: Meeting, frames: list[list[Blob]]) -> Touch:
+    x, y = meeting.before.last_arc().at(meeting.t)
+
+    path = ball_path(meeting, frames)
+    longest_gap = max(later.t - earlier.t for earlier, later in pairwise(path))
+
+    # we know it happened, we just did not see it
+    if longest_gap > MAX_BLIND_S:
+        return Touch(meeting.t, float(x), float(y), None, meeting.before, meeting.after)
+
+    contact = measure_contact(path, meeting.t)
+    return Touch(contact.t, float(x), float(y), contact, meeting.before, meeting.after)
+
+
+def find_touches(flights: list[Flight], frames: list[list[Blob]]) -> list[Touch]:
+    # Speed dating for flights: everybody meets everybody, the best matches win
+    meetings = [find_meeting(before, after) for before in flights for after in flights]
+    best_first = sorted((m for m in meetings if m), key = lambda m: m.miss)
+
+    chosen: list[Meeting] = []
+    for meeting in best_first:
+        # a flight can only have one flight before it and one after it
+        already_used = any(meeting.before is c.before or meeting.after is c.after for c in chosen)
+
+        if not already_used:
+            chosen.append(meeting)
+
+    touches = [measure_touch(meeting, frames) for meeting in chosen]
+    return sorted(touches, key = lambda touch: touch.t)
