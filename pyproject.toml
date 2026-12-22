@@ -1,0 +1,23 @@
+[project]
+name = "touchtime"
+version = "0.1.0"
+description = "Ball contact time in volleyball, measured from a single static camera"
+requires-python = ">=3.12,<3.13"
+dependencies = ["av", "numpy", "opencv-python-headless"]
+
+[project.scripts]
+touchtime = "touchtime.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["mypy", "pytest"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

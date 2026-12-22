@@ -1,0 +1,8 @@
+tests/
+notes/
+data/
+.venv/
+__pycache__/
+.*/
+ruff.toml
+GLOSSARY.md 
