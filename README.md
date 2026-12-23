@@ -70,7 +70,19 @@ Stopped halfway? Run the same command again and it continues. Progress lives nex
 4. The rounder that turn, the longer the touch.
 5. A small random forest decides if it was a player or just the floor, a shoe or dribbling.
 
-Step 4 is the whole trick. The floor gives the ball back at once, so its path has a sharp corner. Hands hold it
+### Is it the ball?
+
+Skin and shoes can be yellow enough too. But a volleyball is 21 cm wide, so its size in the picture works like a ruler:
+we know how many pixels make a meter, and so how fast a real ball should fall. A hand has other plans:
+
+![Path of the ball follows the curve of gravity, path of a hand stays flat](docs/gravity.svg)
+
+The allowed range is wide, because a ball that flies towards the camera seems to fall at a different speed.
+Some shoes get lucky and fit in, and that is one of the reasons for step 5.
+
+### How long was the touch?
+
+This is the main trick. The floor gives the ball back at once, so its path has a sharp corner. Hands hold it
 for a moment, so the corner is round:
 
 ![Path of the ball near a floor bounce with a sharp corner, and near a set with a round one](docs/corner.svg)
@@ -82,6 +94,8 @@ During this set the camera caught the ball four times, so you can really see it 
 
 We draw the path for every duration from 0 to 150 ms and keep the one that is the closest to what the camera saw.
 The range is every duration that fits almost as well.
+
+It assumes that hands push with the same force for the whole touch. Real hands do not, so treat it as a simplification.
 
 </details>
 
@@ -97,6 +111,16 @@ a range. Sets win either way, the order of the rest is too close to call.
 
 One touch alone does not tell you much. 11 of 61 floor bounces were measured at 40 ms or more, so there is no magic
 number that says "this was a set".
+
+## How sure are we?
+
+- **Is it a real touch?** We labelled 436 touches from two matches by hand. The forest learned on one match and was
+  tested on the other, which has a different camera. It was right 84% of the time. It lost 35 of 229 real touches and let
+  through 35 of 207 mistakes. The one in the program learned on both.
+- **Does a round corner mean a longer touch?** We simulated 100 bounces that take no time at all, with the same noise as in
+  the video. The longest came out at 32 ms, so a 70 ms set is not just noise.
+- **Are the milliseconds right?** We do not know yet. Nobody has compared them with a slow-motion camera. Comparing
+  touches with each other is safer than trusting a single number.
 
 ## Limits
 
