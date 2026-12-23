@@ -5,7 +5,6 @@ its speed there, that is a touch. Or the floor. Or the net. We are working on it
 """
 
 from dataclasses import dataclass
-from itertools import pairwise
 
 import numpy as np
 
@@ -72,7 +71,7 @@ def find_meeting(before: Flight, after: Flight) -> Meeting | None:
 
 
 def ball_path(meeting: Meeting, frames: list[list[Blob]]) -> list[Blob]:
-    # The ball just before, during and just after the touch
+    # The ball before, during and after the touch
     before, after = meeting.before, meeting.after
     incoming, outgoing = before.last_arc(), after.first_arc()
 
@@ -86,21 +85,25 @@ def ball_path(meeting: Meeting, frames: list[list[Blob]]) -> list[Blob]:
             if miss < before.diameter / 2:
                 during.append(blob)
 
-    path = [*before.blobs, *during, *after.blobs]
-    return [blob for blob in path if abs(blob.t - meeting.t) <= MEASURED_SIDE_S]
+    return [*before.blobs, *during, *after.blobs]
 
 
 def measure_touch(meeting: Meeting, frames: list[list[Blob]]) -> Touch:
     x, y = meeting.before.last_arc().at(meeting.t)
 
     path = ball_path(meeting, frames)
-    longest_gap = max(later.t - earlier.t for earlier, later in pairwise(path))
+    times = np.array([blob.t for blob in path])
+
+    # blobs from outside move to the edge, so a ball missing on just one side is a gap too
+    around_touch = np.clip(times, meeting.t - MEASURED_SIDE_S, meeting.t + MEASURED_SIDE_S)
+    longest_gap = np.diff(around_touch).max()
 
     # we know it happened, we just did not see it
     if longest_gap > MAX_BLIND_S:
         return Touch(meeting.t, float(x), float(y), None, meeting.before, meeting.after)
 
-    contact = measure_contact(path, meeting.t)
+    close = [blob for blob in path if abs(blob.t - meeting.t) <= MEASURED_SIDE_S]
+    contact = measure_contact(close, meeting.t)
     return Touch(contact.t, float(x), float(y), contact, meeting.before, meeting.after)
 
 

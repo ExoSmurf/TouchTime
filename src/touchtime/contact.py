@@ -33,6 +33,7 @@ class Contact:
 
 def measure_contact(blobs: list[Blob], around: float) -> Contact:
     # given a few blobs and a time, find the best touch that explains them
+    # needs blobs from both sides of the touch, with only one side there is no corner to look at
     times = np.array([blob.t - around for blob in blobs])
     seen = np.array([(blob.x, blob.y) for blob in blobs])
     errors = np.array([[path_error(times - shift, seen, length) for length in DURATIONS_S] for shift in SHIFTS_S])
