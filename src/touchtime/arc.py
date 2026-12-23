@@ -26,8 +26,8 @@ class Arc:
         origin = blobs[-1].t
         times = [blob.t - origin for blob in blobs]
         degree = min(2, len(blobs) - 1)
-        x = np.polyfit(times, [blob.x for blob in blobs], degree)
-        y = np.polyfit(times, [blob.y for blob in blobs], degree)
+        # x and y in one go, because this runs thousands of times per minute of video
+        x, y = np.polyfit(times, [(blob.x, blob.y) for blob in blobs], degree).T
         return cls(origin, x, y)
 
     def at(self, t: float | np.ndarray) -> np.ndarray:
