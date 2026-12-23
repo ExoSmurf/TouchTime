@@ -1,6 +1,6 @@
 [project]
 name = "touchtime"
-version = "0.2.0"
+version = "0.3.0"
 description = "Ball contact time in volleyball, measured from a single static camera"
 requires-python = ">=3.12,<3.13"
 dependencies = [
