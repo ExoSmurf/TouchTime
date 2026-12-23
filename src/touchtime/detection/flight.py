@@ -13,8 +13,8 @@ from math import hypot
 
 import numpy as np
 
-from touchtime.arc import Arc
-from touchtime.ball import Blob
+from touchtime.detection.arc import Arc
+from touchtime.detection.ball import Blob
 
 BALL_DIAMETER_M = 0.21
 # Meters per second squared

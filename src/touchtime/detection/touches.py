@@ -8,9 +8,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from touchtime.ball import Blob
-from touchtime.contact import Contact, measure_contact
-from touchtime.flight import Flight
+from touchtime.detection.ball import Blob
+from touchtime.detection.contact import Contact, measure_contact
+from touchtime.detection.flight import Flight
 
 # How long the ball can hide between two flights
 MAX_HIDDEN_S = 0.35

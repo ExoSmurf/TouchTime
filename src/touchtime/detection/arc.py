@@ -8,7 +8,7 @@ from math import hypot
 
 import numpy as np
 
-from touchtime.ball import Blob
+from touchtime.detection.ball import Blob
 
 # Close to the camera the ball is big and wobbly, so big balls get more forgiveness.
 MAX_MISS_PX = 5.0

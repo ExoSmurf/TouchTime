@@ -7,8 +7,8 @@ average one and pay for that guess with a bigger plus-minus.
 from math import sqrt
 from statistics import mean, variance
 
-from touchtime.contact import Contact
-from touchtime.touches import Touch
+from touchtime.detection.contact import Contact
+from touchtime.detection.touches import Touch
 
 # 95% of a bell curve fits within this many standard deviations from the middle.
 SIGMAS_95 = 1.96

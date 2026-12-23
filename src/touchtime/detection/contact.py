@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from touchtime.ball import Blob
+from touchtime.detection.ball import Blob
 
 # How far from the expected moment we look for the real one
 MAX_SHIFT_S = 0.030
