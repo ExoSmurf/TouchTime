@@ -8,6 +8,7 @@ import csv
 from pathlib import Path
 
 from touchtime.detection.touches import Touch
+from touchtime.network.judge import Judge
 from touchtime.recording import touches_in_recording
 from touchtime.save import SaveFile
 from touchtime.terminal.bars import Bars
@@ -22,25 +23,35 @@ def main() -> None:
     save = SaveFile(args.video, args.fresh)
 
     touches: list[Touch] = []
+    mistakes: list[Touch] = []
     try:
-        watch(args.video, args.start, args.end, touches, save)
+        watch(args, touches, mistakes, save)
     except KeyboardInterrupt:
         print("stopped early, run the same command again to continue")
 
     print(summary(touches))
+    print(f"ignored: {len(mistakes)}, probably the floor, a shoe or dribbling")
 
     if args.output:
         write_tsv(touches, args.output)
         print(f"saved to {args.output}")
 
 
-def watch(path: str, start: float, end: float, touches: list[Touch], save: SaveFile) -> None:
-    # Adds to `touches` as it goes, so ctrl + c does not throw away what we already found
-    bars = Bars(end - start)
+def watch(
+    args: argparse.Namespace, touches: list[Touch], mistakes: list[Touch], save: SaveFile
+) -> None:
+    # Adds to both lists as it goes, so ctrl + c does not throw away what we already found
+    judge = Judge()
+    bars = Bars(args.end - args.start)
     try:
-        for touch in touches_in_recording(path, start, end, bars.move, save):
-            touches.append(touch)
-            bars.show(describe(touch), touches)
+        for touch in touches_in_recording(
+            args.video, args.start, args.end, bars.move, save
+        ):
+            if judge.is_real(touch):
+                touches.append(touch)
+                bars.show(describe(touch), touches)
+            else:
+                mistakes.append(touch)
     finally:
         bars.close()
 

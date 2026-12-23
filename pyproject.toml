@@ -1,12 +1,14 @@
 [project]
 name = "touchtime"
-version = "0.3.0"
+version = "0.3.1"
 description = "Ball contact time in volleyball, measured from a single static camera"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "av",
     "numpy",
     "opencv-python-headless",
+    # the weights of the judge only fit the version that saved them
+    "scikit-learn>=1.10,<1.11",
     "tqdm>=4.70.2",
 ]
 
@@ -27,6 +29,11 @@ dev = [
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+# these two come without types
+module = ["sklearn.*", "joblib"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

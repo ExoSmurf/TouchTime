@@ -46,9 +46,10 @@ At the end:
 touches: 3, measured: 2, hidden: 1
 measured: 58 ms, average: 29 ms
 with hidden: 87 ms +/- 42 ms
+ignored: 2, probably the floor, a shoe or dribbling
 ```
 
-The last line counts every hidden touch as an average one. That is a guess, so the `+/-` gets bigger.
+The third line counts every hidden touch as an average one. That is a guess, so the `+/-` gets bigger.
 
 ## How it works
 
@@ -56,9 +57,11 @@ The last line counts every hidden touch as an average one. That is a guess, so t
 2. Join them into flights that fall with gravity. Shoes and hands rarely do.
 3. Where one flight turns into another, the ball was touched.
 4. The rounder that turn, the longer the touch.
+5. A small random forest decides if it was a player or just the floor, a shoe or dribbling.
 
 ## Limits
 
 - The camera must not move and the ball must be yellow. 60 fps or more is best.
 - Durations are likely too short for now, so trust the range more than the number.
-- Bounces off the floor and the net are counted as touches too.
+- Bounces off the floor and dribbling before a serve are ignored, but some of them still slip through,
+  mostly with a camera angle the program has not seen before.
