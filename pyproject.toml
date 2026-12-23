@@ -1,9 +1,14 @@
 [project]
 name = "touchtime"
-version = "0.1.0"
+version = "0.2.0"
 description = "Ball contact time in volleyball, measured from a single static camera"
 requires-python = ">=3.12,<3.13"
-dependencies = ["av", "numpy", "opencv-python-headless"]
+dependencies = [
+    "av",
+    "numpy",
+    "opencv-python-headless",
+    "tqdm>=4.70.2",
+]
 
 [project.scripts]
 touchtime = "touchtime.cli:main"
@@ -13,7 +18,11 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
-dev = ["mypy", "pytest"]
+dev = [
+    "mypy",
+    "pytest",
+    "types-tqdm>=4.70.0.20261217",
+]
 
 [tool.mypy]
 strict = true

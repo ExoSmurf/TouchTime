@@ -1,4 +1,4 @@
-"""The part you actually type. Video in, touches out, CSV if you ask nicely with -o.
+"""The part you actually type. Video in, touches out, a TSV table if you ask nicely with -o.
 
 Lowkey still WIP, it will change the most
 """
@@ -7,7 +7,9 @@ import argparse
 import csv
 from pathlib import Path
 
+from touchtime.bars import Bars
 from touchtime.recording import touches_in_recording
+from touchtime.save import SaveFile
 from touchtime.summary import summary
 from touchtime.touches import Touch
 from touchtime.video import duration
@@ -17,17 +19,30 @@ COLUMNS = ("time_s", "duration_ms", "low_ms", "high_ms", "x", "y")
 
 def main() -> None:
     args = parse_arguments()
-    end = duration(args.video) if args.end is None else args.end
+    save = SaveFile(args.video, args.fresh)
 
-    touches = []
-    for touch in touches_in_recording(args.video, args.start, end):
-        print(describe(touch), flush = True)
-        touches.append(touch)
+    touches: list[Touch] = []
+    try:
+        watch(args.video, args.start, args.end, touches, save)
+    except KeyboardInterrupt:
+        print("stopped early, run the same command again to continue")
+
     print(summary(touches))
 
     if args.output:
-        write_csv(touches, args.output)
-        print(f"CSV -> {args.output}")
+        write_tsv(touches, args.output)
+        print(f"saved to {args.output}")
+
+
+def watch(path: str, start: float, end: float, touches: list[Touch], save: SaveFile) -> None:
+    # Adds to `touches` as it goes, so ctrl + c does not throw away what we already found
+    bars = Bars(end - start)
+    try:
+        for touch in touches_in_recording(path, start, end, bars.move, save):
+            touches.append(touch)
+            bars.show(describe(touch), touches)
+    finally:
+        bars.close()
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -35,8 +50,20 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("video", help = "recording from a static camera")
     parser.add_argument("--start", type = float, default = 0.0, help = "start in seconds")
     parser.add_argument("--end", type = float, help = "end in seconds (default: end of the recording)")
-    parser.add_argument("-o", "--output", type = Path, help = "save the touches to a CSV file")
-    return parser.parse_args()
+    parser.add_argument("-o", "--output", type = Path, help = "save the touches to a TSV file")
+    parser.add_argument("--fresh", action = "store_true", help = "ignore the save file and start over")
+    args = parser.parse_args()
+
+    # better to complain now than after 40 minutes
+    if not Path(args.video).is_file():
+        parser.error(f"there is no file {args.video}")
+    length = duration(args.video)
+    args.end = length if args.end is None else min(args.end, length)
+    if not 0 <= args.start < args.end:
+        parser.error(f"--start has to be before --end, and the recording has {length:.0f} s")
+    if args.output and not args.output.parent.is_dir():
+        parser.error(f"there is no folder {args.output.parent}")
+    return args
 
 
 def describe(touch: Touch) -> str:
@@ -48,9 +75,10 @@ def describe(touch: Touch) -> str:
     return f"{moment}  {contact.duration_ms:3.0f} ms  (range {contact.low_ms:.0f}-{contact.high_ms:.0f})"
 
 
-def write_csv(touches: list[Touch], output: Path) -> None:
+def write_tsv(touches: list[Touch], output: Path) -> None:
+    # hidden touches have no duration, so they get "null" there
     with output.open("w", newline = "") as file:
-        writer = csv.DictWriter(file, COLUMNS)
+        writer = csv.DictWriter(file, COLUMNS, restval = "null", delimiter = "\t")
         writer.writeheader()
         for touch in touches:
             row = {"time_s": f"{touch.t:.3f}", "x": round(touch.x), "y": round(touch.y)}

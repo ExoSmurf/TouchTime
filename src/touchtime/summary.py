@@ -14,6 +14,12 @@ from touchtime.touches import Touch
 SIGMAS_95 = 1.96
 
 
+def live_stats(touches: list[Touch]) -> str:
+    durations = [touch.contact.duration_ms for touch in touches if touch.contact]
+    average = f", avg {mean(durations):.0f} ms" if durations else ""
+    return f"{len(touches)} touches{average}"
+
+
 def summary(touches: list[Touch]) -> str:
     contacts = [touch.contact for touch in touches if touch.contact]
     hidden = len(touches) - len(contacts)
