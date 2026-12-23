@@ -39,7 +39,16 @@ def estimate_total(contacts: list[Contact], hidden: int) -> tuple[float, float]:
     durations = [contact.duration_ms for contact in contacts]
     total = sum(durations) + hidden * mean(durations)
 
-    measuring = sum(((contact.high_ms - contact.low_ms) / (2 * SIGMAS_95)) ** 2 for contact in contacts)
+    # Three reasons to be wrong, each one as a variance, because variances can be added up.
+    # First: every measured touch has its own range, 2 * SIGMAS_95 sigmas wide.
+    sigmas = [(contact.high_ms - contact.low_ms) / (2 * SIGMAS_95) for contact in contacts]
+    measuring = sum(sigma**2 for sigma in sigmas)
+
+    # Second: a hidden touch is not exactly average.
     guessing = hidden * variance(durations)
+
+    # Third: the average itself is a bit off, and we use it once for every hidden touch.
     unsure_average = hidden**2 * variance(durations) / len(durations)
-    return total, SIGMAS_95 * sqrt(measuring + guessing + unsure_average)
+
+    margin = SIGMAS_95 * sqrt(measuring + guessing + unsure_average)
+    return total, margin

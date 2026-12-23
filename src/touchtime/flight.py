@@ -17,13 +17,19 @@ from touchtime.arc import Arc
 from touchtime.ball import Blob
 
 BALL_DIAMETER_M = 0.21
+# Meters per second squared
 GRAVITY = 9.81
 
 # Pixels per second
 MIN_SPEED = 120.0
 MAX_SPEED = 3600.0
 
+# Every flight starts from this many blobs in a row, see steady_triples
+BEGINNING_BLOBS = 3
+
+# The arc is fitted to this many blobs from one end of the flight
 ARC_BLOBS = 12
+# The ball can disappear for this long and it is still the same flight
 MAX_GAP_S = 0.09
 
 MIN_BLOBS = 10
@@ -66,6 +72,7 @@ class Flight:
         return hypot(max(xs) - min(xs), max(ys) - min(ys))
 
     def gravity_ratio(self) -> float:
+        # the path is y = a * t**2 + ..., and its acceleration is 2 * a
         pixels_per_s2 = 2 * Arc.through(self.blobs).y[0]
         meters_per_pixel = BALL_DIAMETER_M / self.diameter
         return float(pixels_per_s2 * meters_per_pixel / GRAVITY)
@@ -77,7 +84,10 @@ class Flight:
             and MIN_GRAVITY_RATIO < self.gravity_ratio() < MAX_GRAVITY_RATIO
         )
 
-def steady_triples(first: list[Blob], second: list[Blob], third: list[Blob]) -> Iterator[list[Blob]]:
+
+def steady_triples(
+    first: list[Blob], second: list[Blob], third: list[Blob]
+) -> Iterator[list[Blob]]:
     # Three blobs in a row that move like they have somewhere to be
     for a in first:
         for b in second:
@@ -106,8 +116,9 @@ def follow(beginning: list[Blob], frames: list[list[Blob]], next_frame: int) -> 
             blobs.append(blob)
             # only the last few blobs, the old ones do not know where the ball is going now
             arc = Arc.through(blobs[-ARC_BLOBS:])
-    
+
     return Flight(blobs)
+
 
 def find_flights(frames: list[list[Blob]]) -> list[Flight]:
     # `frames` holds the blobs of each frame, without the empty ones
@@ -115,21 +126,21 @@ def find_flights(frames: list[list[Blob]]) -> list[Flight]:
     flights: list[Flight] = []
     taken: set[Blob] = set()
 
-    for i in range(len(frames) - 2):
-        free = [blob for blob in frames[i] if blob not in taken]
+    for i in range(len(frames) - BEGINNING_BLOBS + 1):
+        first, second, third = frames[i : i + BEGINNING_BLOBS]
+        free = [blob for blob in first if blob not in taken]
 
-        beginnings = steady_triples(free, frames[i + 1], frames[i + 2])
-        candidates = [follow(beginning, frames, i + 3) for beginning in beginnings]
+        next_frame = i + BEGINNING_BLOBS
+        beginnings = steady_triples(free, second, third)
+        candidates = [follow(beginning, frames, next_frame) for beginning in beginnings]
 
         longest_first = sorted(candidates, key = lambda flight: len(flight.blobs), reverse = True)
 
         for flight in longest_first:
-            beginning_is_free = taken.isdisjoint(flight.blobs[:3])
-            
+            beginning_is_free = taken.isdisjoint(flight.blobs[:BEGINNING_BLOBS])
+
             if beginning_is_free and flight.looks_like_ball():
                 flights.append(flight)
                 taken.update(flight.blobs)
 
     return flights
-
-

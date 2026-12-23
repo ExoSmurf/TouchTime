@@ -14,6 +14,9 @@ from touchtime.ball import Blob
 MAX_MISS_PX = 5.0
 MAX_MISS_DIAMETERS = 0.3
 
+# A parabola is a polynomial of degree 2
+PARABOLA_DEGREE = 2
+
 
 @dataclass(frozen = True)
 class Arc:
@@ -25,9 +28,13 @@ class Arc:
     def through(cls, blobs: list[Blob]) -> "Arc":
         origin = blobs[-1].t
         times = [blob.t - origin for blob in blobs]
-        degree = min(2, len(blobs) - 1)
+        positions = [(blob.x, blob.y) for blob in blobs]
+
+        # two blobs are not enough for a parabola, so they get a straight line
+        degree = min(PARABOLA_DEGREE, len(blobs) - 1)
+
         # x and y in one go, because this runs thousands of times per minute of video
-        x, y = np.polyfit(times, [(blob.x, blob.y) for blob in blobs], degree).T
+        x, y = np.polyfit(times, positions, degree).T
         return cls(origin, x, y)
 
     def at(self, t: float | np.ndarray) -> np.ndarray:
@@ -36,10 +43,12 @@ class Arc:
 
     def velocity(self, t: float) -> np.ndarray:
         since = t - self.origin
-        return np.array([np.polyval(np.polyder(self.x), since), np.polyval(np.polyder(self.y), since)])
+        speed_x = np.polyval(np.polyder(self.x), since)
+        speed_y = np.polyval(np.polyder(self.y), since)
+        return np.array([speed_x, speed_y])
 
     def closest(self, frame: list[Blob]) -> tuple[Blob, float]:
-        """The best blob in the frame and how badly it missed the arc."""
+        # The best blob in the frame and how badly it missed the arc
         x, y = self.at(frame[0].t)
 
         def miss(blob: Blob) -> float:

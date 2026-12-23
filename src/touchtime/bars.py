@@ -16,6 +16,10 @@ LABELS: dict[Step, str] = {
     "touches": "timing the touches",
 }
 
+# So that all three bars start in the same column
+LABEL_WIDTH = max(len(label) for label in LABELS.values())
+BAR_WIDTH = 12
+
 INTRO = """Looking for ball touches in {length} of video, the first ones need a few minutes.
 Every line is one touch: when it happened, how long it lasted, and the range
 that should hold the real time in 95% of cases.
@@ -33,12 +37,20 @@ class Bars:
         print(INTRO.format(length = clock(length)))
 
         for i, step in enumerate(STEPS):
-            left = ", {remaining} left" if i == 0 else ""
-            looks = f"{i + 1}/{len(STEPS)} {LABELS[step]:<19} |{{bar:12}}| {{desc}}{left}"
-            # disable = None hides the bar when nobody is looking, for example in a pipe
-            text = f"{clock(0)} / {clock(length)}"
+            label = f"{i + 1}/{len(STEPS)} {LABELS[step]:<{LABEL_WIDTH}}"
+            time_left = ", {remaining} left" if i == 0 else ""
+
+            # tqdm fills in whatever is still in {} here
+            looks = f"{label} |{{bar:{BAR_WIDTH}}}| {{desc}}{time_left}"
+
             self.bars[step] = tqdm(
-                desc = text, total = length, position = i, bar_format = looks, leave = False, disable = None
+                desc = f"{clock(0)} / {clock(length)}",
+                total = length,
+                position = i,
+                bar_format = looks,
+                leave = False,
+                # None hides the bar when nobody is looking, for example in a pipe
+                disable = None,
             )
 
     def move(self, step: Step, seconds: float) -> None:

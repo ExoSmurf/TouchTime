@@ -46,12 +46,18 @@ def watch(path: str, start: float, end: float, touches: list[Touch], save: SaveF
 
 
 def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description = "Measures ball contact time in a volleyball video.")
+    parser = argparse.ArgumentParser(
+        description = "Measures ball contact time in a volleyball video."
+    )
     parser.add_argument("video", help = "recording from a static camera")
     parser.add_argument("--start", type = float, default = 0.0, help = "start in seconds")
-    parser.add_argument("--end", type = float, help = "end in seconds (default: end of the recording)")
+    parser.add_argument(
+        "--end", type = float, help = "end in seconds (default: end of the recording)"
+    )
     parser.add_argument("-o", "--output", type = Path, help = "save the touches to a TSV file")
-    parser.add_argument("--fresh", action = "store_true", help = "ignore the save file and start over")
+    parser.add_argument(
+        "--fresh", action = "store_true", help = "ignore the save file and start over"
+    )
     args = parser.parse_args()
 
     # better to complain now than after 40 minutes
@@ -69,10 +75,13 @@ def parse_arguments() -> argparse.Namespace:
 def describe(touch: Touch) -> str:
     minutes, seconds = divmod(touch.t, 60)
     moment = f"{minutes:02.0f}:{seconds:06.3f}"
+
     contact = touch.contact
     if contact is None:
         return f"{moment}  unknown (ball hidden)"
-    return f"{moment}  {contact.duration_ms:3.0f} ms  (range {contact.low_ms:.0f}-{contact.high_ms:.0f})"
+
+    possible = f"{contact.low_ms:.0f}-{contact.high_ms:.0f}"
+    return f"{moment}  {contact.duration_ms:3.0f} ms  (range {possible})"
 
 
 def write_tsv(touches: list[Touch], output: Path) -> None:

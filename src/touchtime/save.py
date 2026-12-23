@@ -20,7 +20,10 @@ class SaveFile:
     def __init__(self, video: str, fresh: bool = False) -> None:
         self.path = Path(video).with_suffix(".touchtime.json")
         # another video or another version of the program means other results, so we start over
-        self.made_from = {"version": version("touchtime"), "video_bytes": Path(video).stat().st_size}
+        self.made_from = {
+            "version": version("touchtime"),
+            "video_bytes": Path(video).stat().st_size,
+        }
         self.pieces: dict[str, list[list[float]]] = {}
 
         if self.path.exists() and not fresh:
@@ -30,11 +33,15 @@ class SaveFile:
 
     def load(self, piece: Piece) -> list[Touch] | None:
         rows = self.pieces.get(name(piece))
-        return None if rows is None else [to_touch(row) for row in rows]
+        if rows is None:
+            return None
+        return [to_touch(row) for row in rows]
 
     def add(self, piece: Piece, touches: list[Touch]) -> None:
         self.pieces[name(piece)] = [to_row(touch) for touch in touches]
-        text = json.dumps({"made_from": self.made_from, "pieces": self.pieces}, separators = (",", ":"))
+        content = {"made_from": self.made_from, "pieces": self.pieces}
+        # no spaces after commas, so the file stays small
+        text = json.dumps(content, separators = (",", ":"))
 
         # write next to it and swap, so a crash in the middle does not eat the old save
         unfinished = self.path.with_suffix(".tmp")
@@ -53,6 +60,8 @@ def to_row(touch: Touch) -> list[float]:
 
 
 def to_touch(row: list[float]) -> Touch:
-    t, x, y, *contact = row
+    t, x, y, *numbers = row
+    contact = Contact(*numbers) if numbers else None
+
     # flights are big and only needed for drawing, so they do not get saved
-    return Touch(t, x, y, Contact(*contact) if contact else None, Flight([]), Flight([]))
+    return Touch(t, x, y, contact, before = Flight([]), after = Flight([]))

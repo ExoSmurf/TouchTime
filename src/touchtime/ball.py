@@ -19,10 +19,12 @@ BACKGROUND_SAMPLES = 15
 YELLOW_LOW = (12, 130, 90)
 YELLOW_HIGH = (34, 255, 255)
 
+# How much a pixel has to differ from the empty court, on a scale of 0-255
 MIN_CHANGE = 28
 
 # The blue stripe cuts the ball in half. This is the glue.
-GLUE = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+GLUE_SIZE_PX = 13
+GLUE = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (GLUE_SIZE_PX, GLUE_SIZE_PX))
 
 MIN_AREA_PX = 25
 MAX_AREA_PX = 20_000
@@ -44,6 +46,7 @@ def empty_court(path: str, start: float, end: float) -> np.ndarray:
         images.append(image)
     return np.median(images, axis = 0).astype(np.uint8)
 
+
 def moving_pixels(image: np.ndarray, background: np.ndarray) -> np.ndarray:
     # returns a mask of all the pixels that changed from the background
 
@@ -55,7 +58,8 @@ def moving_pixels(image: np.ndarray, background: np.ndarray) -> np.ndarray:
 
 
 def find_blobs(t: float, image: np.ndarray, background: np.ndarray) -> list[Blob]:
-    # finds all the candidates that could be the ball, by looking for moving yellow pixels and gluing them together
+    # finds all the candidates that could be the ball, by looking for moving yellow pixels
+    # and gluing them together
 
     moving_and_yellow = cv2.bitwise_and(moving_pixels(image, background), yellow_pixels(image))
     glued = cv2.morphologyEx(moving_and_yellow, cv2.MORPH_CLOSE, GLUE)
@@ -66,7 +70,8 @@ def find_blobs(t: float, image: np.ndarray, background: np.ndarray) -> list[Blob
         if MIN_AREA_PX <= cv2.contourArea(outline) <= MAX_AREA_PX:
             (x, y), radius = cv2.minEnclosingCircle(outline)
 
-            # we found the ball! or at least something that could be it. we return a list of all the candidates
+            # we found the ball! or at least something that could be it.
+            # we return a list of all the candidates
             blobs.append(Blob(t, x, y, diameter = 2 * radius))
     return blobs
 

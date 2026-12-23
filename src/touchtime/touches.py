@@ -27,6 +27,12 @@ MEASURED_SIDE_S = 0.2
 # If we lost the ball for longer than this, we admit it instead of making a number up
 MAX_BLIND_S = 0.05
 
+# How precisely we look for the moment when two paths meet
+SEARCH_STEP_S = 0.001
+
+# How far from both paths a blob can be during the touch and still be the ball
+MAX_STRAY_DIAMETERS = 0.5
+
 
 @dataclass(frozen = True)
 class Touch:
@@ -56,15 +62,18 @@ def find_meeting(before: Flight, after: Flight) -> Meeting | None:
 
     incoming, outgoing = before.last_arc(), after.first_arc()
 
-    # walk along both paths, 1 ms at a time, and find the moment they are the closest
-    times = np.arange(before.end - MAX_BLIND_S, after.start + MAX_BLIND_S, 0.001)
+    # walk along both paths in small steps and find the moment they are the closest
+    times = np.arange(before.end - MAX_BLIND_S, after.start + MAX_BLIND_S, SEARCH_STEP_S)
     distances = np.linalg.norm(outgoing.at(times) - incoming.at(times), axis = 1)
-    t, miss = float(times[distances.argmin()]), float(distances.min())
+    t = float(times[distances.argmin()])
+    miss = float(distances.min())
 
     speed_change = np.linalg.norm(outgoing.velocity(t) - incoming.velocity(t))
     diameter = min(before.diameter, after.diameter)
 
-    if miss > MAX_MISS_DIAMETERS * diameter or speed_change < MIN_SPEED_CHANGE * diameter:
+    too_far_apart = miss > MAX_MISS_DIAMETERS * diameter
+    same_flight = speed_change < MIN_SPEED_CHANGE * diameter
+    if too_far_apart or same_flight:
         return None
 
     return Meeting(before, after, t, miss)
@@ -82,7 +91,7 @@ def ball_path(meeting: Meeting, frames: list[list[Blob]]) -> list[Blob]:
             blob, miss = min(candidates, key = lambda candidate: candidate[1])
 
             # too far from both paths, so probably a hand or a shoe again
-            if miss < before.diameter / 2:
+            if miss < MAX_STRAY_DIAMETERS * before.diameter:
                 during.append(blob)
 
     return [*before.blobs, *during, *after.blobs]
@@ -109,13 +118,21 @@ def measure_touch(meeting: Meeting, frames: list[list[Blob]]) -> Touch:
 
 def find_touches(flights: list[Flight], frames: list[list[Blob]]) -> list[Touch]:
     # Speed dating for flights: everybody meets everybody, the best matches win
-    meetings = [find_meeting(before, after) for before in flights for after in flights]
-    best_first = sorted((m for m in meetings if m), key = lambda m: m.miss)
+    meetings = []
+    for before in flights:
+        for after in flights:
+            meeting = find_meeting(before, after)
+            if meeting:
+                meetings.append(meeting)
+
+    best_first = sorted(meetings, key = lambda meeting: meeting.miss)
 
     chosen: list[Meeting] = []
     for meeting in best_first:
         # a flight can only have one flight before it and one after it
-        already_used = any(meeting.before is c.before or meeting.after is c.after for c in chosen)
+        already_used = any(
+            meeting.before is better.before or meeting.after is better.after for better in chosen
+        )
 
         if not already_used:
             chosen.append(meeting)

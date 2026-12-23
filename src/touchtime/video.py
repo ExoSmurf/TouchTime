@@ -26,7 +26,8 @@ def duration(path: str) -> float:
 
 
 def read_frames(path: str, start: float, end: float) -> Iterator[tuple[float, np.ndarray]]:
-    # Gives (seconds, image) for every frame between start and end. The image is BGR, because OpenCV said so
+    # Gives (seconds, image) for every frame between start and end.
+    # The image is BGR, because OpenCV said so
     with av.open(path) as container:
         stream = container.streams.video[0]
         # one thread, because recording.py already keeps every core busy

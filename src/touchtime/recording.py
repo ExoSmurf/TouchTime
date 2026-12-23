@@ -30,6 +30,9 @@ OVERLAP_S = 1.0
 # One core stays free, so you can still watch cat videos in the meantime
 WORKERS = max(1, (cpu_count() or 1) - 1)
 
+# How long to wait for news from the workers before checking if one of them finished
+NEWS_TIMEOUT_S = 0.1
+
 
 def nobody_cares(step: Step, seconds: float) -> None:
     pass
@@ -51,7 +54,8 @@ def touches_in_recording(
 ) -> Iterator[Touch]:
     # `on_progress` gets the step and how many more seconds of video went through it
     count = max(1, round((end - start) / PIECE_S))
-    pieces = list(pairwise(np.linspace(start, end, count + 1).tolist()))
+    cuts = np.linspace(start, end, count + 1).tolist()
+    pieces = list(pairwise(cuts))
 
     done: dict[Piece, list[Touch]] = {}
     for piece in pieces:
@@ -65,16 +69,20 @@ def touches_in_recording(
     context = get_context("spawn")
     with context.Manager() as manager, context.Pool(WORKERS, prepare_worker) as pool:
         progress = manager.Queue()
-        working = {p: pool.apply_async(touches_in_piece, (path, *p, progress)) for p in pieces if p not in done}
+        missing = [piece for piece in pieces if piece not in done]
+        working = {
+            piece: pool.apply_async(touches_in_piece, (path, *piece, progress)) for piece in missing
+        }
 
         for piece in pieces:
             while piece not in done:
                 # listen to all the workers while we wait for this one
                 with suppress(Empty):
-                    on_progress(*progress.get(timeout = 0.1))
+                    on_progress(*progress.get(timeout = NEWS_TIMEOUT_S))
 
                 # whoever finished gets saved right away, even if it is not their turn yet
-                for finished in [p for p, result in working.items() if result.ready()]:
+                finished_pieces = [p for p, result in working.items() if result.ready()]
+                for finished in finished_pieces:
                     done[finished] = working.pop(finished).get()
                     if save:
                         save.add(finished, done[finished])
@@ -84,14 +92,15 @@ def touches_in_recording(
             on_progress(*progress.get())
 
 
-def touches_in_piece(path: str, start: float, end: float, progress: Queue[tuple[Step, float]]) -> list[Touch]:
+def touches_in_piece(
+    path: str, start: float, end: float, progress: Queue[tuple[Step, float]]
+) -> list[Touch]:
     background = empty_court(path, start, end)
     frames = []
     watched_to = start
-    
+
     for t, image in read_frames(path, max(0.0, start - OVERLAP_S), end + OVERLAP_S):
         blobs = find_blobs(t, image, background)
-        # Only keep frames with blobs
         if blobs:
             frames.append(blobs)
 
