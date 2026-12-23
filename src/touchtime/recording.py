@@ -3,39 +3,91 @@
 Each piece gets its own empty court. If somebody turns off the lights, only that minute suffers.
 """
 
-from collections.abc import Iterator
-from concurrent.futures import ProcessPoolExecutor
-from itertools import repeat
+from collections.abc import Callable, Iterator
+from contextlib import suppress
+from itertools import pairwise
 from multiprocessing import get_context
 from os import cpu_count
+from queue import Empty, Queue
+from signal import SIG_IGN, SIGINT, signal
+from typing import Literal
 
+import cv2
 import numpy as np
 
 from touchtime.ball import empty_court, find_blobs
 from touchtime.flight import find_flights
+from touchtime.save import Piece, SaveFile
 from touchtime.touches import Touch, find_touches
 from touchtime.video import read_frames
+
+Step = Literal["ball", "flights", "touches"]
+STEPS: tuple[Step, ...] = ("ball", "flights", "touches")
 
 PIECE_S = 60.0
 # A bit of overlap, so a touch right on the cut does not lose half of its flight
 OVERLAP_S = 1.0
-# Only half of the cores, because video decoding is already greedy
-WORKERS = max(1, (cpu_count() or 1) // 2)
+# One core stays free, so you can still watch cat videos in the meantime
+WORKERS = max(1, (cpu_count() or 1) - 1)
 
 
-def touches_in_recording(path: str, start: float, end: float) -> Iterator[Touch]:
-    pieces = max(1, round((end - start) / PIECE_S))
-    edges = np.linspace(start, end, pieces + 1).tolist()
+def nobody_cares(step: Step, seconds: float) -> None:
+    pass
+
+
+def prepare_worker() -> None:
+    # ctrl + c is for the boss, who then stops all the workers on the spot
+    signal(SIGINT, SIG_IGN)
+    # five workers with one thread each beat three workers fighting over the same cores
+    cv2.setNumThreads(1)
+
+
+def touches_in_recording(
+    path: str,
+    start: float,
+    end: float,
+    on_progress: Callable[[Step, float], object] = nobody_cares,
+    save: SaveFile | None = None,
+) -> Iterator[Touch]:
+    # `on_progress` gets the step and how many more seconds of video went through it
+    count = max(1, round((end - start) / PIECE_S))
+    pieces = list(pairwise(np.linspace(start, end, count + 1).tolist()))
+
+    done: dict[Piece, list[Touch]] = {}
+    for piece in pieces:
+        saved = save.load(piece) if save else None
+        if saved is not None:
+            done[piece] = saved
+            for step in STEPS:
+                on_progress(step, piece[1] - piece[0])
 
     # "spawn", because OpenCV and FFmpeg threads do not survive a fork xd
-    with ProcessPoolExecutor(WORKERS, mp_context = get_context("spawn")) as pool:
-        for touches in pool.map(touches_in_piece, repeat(path), edges[:-1], edges[1:]):
-            yield from touches
+    context = get_context("spawn")
+    with context.Manager() as manager, context.Pool(WORKERS, prepare_worker) as pool:
+        progress = manager.Queue()
+        working = {p: pool.apply_async(touches_in_piece, (path, *p, progress)) for p in pieces if p not in done}
+
+        for piece in pieces:
+            while piece not in done:
+                # listen to all the workers while we wait for this one
+                with suppress(Empty):
+                    on_progress(*progress.get(timeout = 0.1))
+
+                # whoever finished gets saved right away, even if it is not their turn yet
+                for finished in [p for p, result in working.items() if result.ready()]:
+                    done[finished] = working.pop(finished).get()
+                    if save:
+                        save.add(finished, done[finished])
+            yield from done[piece]
+
+        while not progress.empty():
+            on_progress(*progress.get())
 
 
-def touches_in_piece(path: str, start: float, end: float) -> list[Touch]:
+def touches_in_piece(path: str, start: float, end: float, progress: Queue[tuple[Step, float]]) -> list[Touch]:
     background = empty_court(path, start, end)
     frames = []
+    watched_to = start
     
     for t, image in read_frames(path, max(0.0, start - OVERLAP_S), end + OVERLAP_S):
         blobs = find_blobs(t, image, background)
@@ -43,5 +95,15 @@ def touches_in_piece(path: str, start: float, end: float) -> list[Touch]:
         if blobs:
             frames.append(blobs)
 
-    touches = find_touches(find_flights(frames), frames)
+        # the overlap belongs to the neighbours, so it does not count
+        if watched_to < t < end:
+            progress.put(("ball", t - watched_to))
+            watched_to = t
+    progress.put(("ball", end - watched_to))
+
+    flights = find_flights(frames)
+    progress.put(("flights", end - start))
+
+    touches = find_touches(flights, frames)
+    progress.put(("touches", end - start))
     return [touch for touch in touches if start <= touch.t < end]

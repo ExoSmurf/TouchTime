@@ -29,7 +29,8 @@ def read_frames(path: str, start: float, end: float) -> Iterator[tuple[float, np
     # Gives (seconds, image) for every frame between start and end. The image is BGR, because OpenCV said so
     with av.open(path) as container:
         stream = container.streams.video[0]
-        stream.codec_context.thread_type = "AUTO"
+        # one thread, because recording.py already keeps every core busy
+        stream.codec_context.thread_count = 1
 
         # seek lands a bit too early, so we still have to skip frames until we reach the start
         container.seek(int(start * av.time_base))
