@@ -65,7 +65,7 @@ Stopped halfway? Run the same command again and it continues. Progress lives nex
 ![The same 12 seconds as the camera saw them: the ball flies, every touch shows how long it was, together 0.39 s](docs/rally.gif)
 
 1. Find yellow blobs that move in front of the empty court.
-2. Join them into flights that fall with gravity. Shoes and hands rarely do.
+2. Join them into flights and keep those that fall like a ball.
 3. Where one flight turns into another, the ball was touched.
 4. The rounder that turn, the longer the touch.
 5. A small random forest decides if it was a player or just the floor, a shoe or dribbling.
