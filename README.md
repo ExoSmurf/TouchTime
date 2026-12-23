@@ -7,19 +7,48 @@ uv sync
 uv run touchtime match.mp4
 ```
 
+| Option | |
+|---|---|
+| `--start 423 --end 434` | only this part, in seconds |
+| `-o touches.tsv` | also save a table, hidden touches have `null` instead of a duration |
+| `--fresh` | ignore the save file and start over |
+
+Stopped halfway? Run the same command again and it continues. Progress lives next to the video, in `match.touchtime.json`.
+
+## What you see
+
+While it runs:
+
 ```
 07:08.838   18 ms  (range 0-30)
 07:10.205  unknown (ball hidden)
 07:11.578   40 ms  (range 28-52)
+1/3 finding the ball    |████        | 14:50 / 39:24, 12:10 left
+2/3 tracing its flights |███         | 10:00 / 39:24
+3/3 timing the touches  |███         | 10:00 / 39:24  183 touches, avg 27 ms
+```
+
+Every line on top is one touch:
+
+| | |
+|---|---|
+| `07:11.578` | when it happened in the video |
+| `40 ms` | how long the ball was touched |
+| `range 28-52` | the real time should be somewhere in here, in 95% of cases |
+| `unknown (ball hidden)` | there was a touch, but somebody stood in front of the ball |
+
+The bars show how much of the video went through each step. The video is cut into pieces of about a minute,
+and a piece has to finish step 1 before it moves on. So bars 2 and 3 stand at zero for the first few minutes, then jump.
+
+At the end:
+
+```
 touches: 3, measured: 2, hidden: 1
 measured: 58 ms, average: 29 ms
 with hidden: 87 ms +/- 42 ms
 ```
 
-| Option | |
-|---|---|
-| `--start 423 --end 434` | only this part, in seconds |
-| `-o touches.csv` | also save to CSV |
+The last line counts every hidden touch as an average one. That is a guess, so the `+/-` gets bigger.
 
 ## How it works
 
@@ -27,8 +56,6 @@ with hidden: 87 ms +/- 42 ms
 2. Join them into flights that fall with gravity. Shoes and hands rarely do.
 3. Where one flight turns into another, the ball was touched.
 4. The rounder that turn, the longer the touch.
-
-Hidden touches count as average ones in the last line, which is what makes its `+/-` bigger.
 
 ## Limits
 

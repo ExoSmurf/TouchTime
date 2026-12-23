@@ -1,8 +1,11 @@
 tests/
 notes/
-data/
+data/*
+!data/.gitkeep
 .venv/
 __pycache__/
 .*/
 ruff.toml
 GLOSSARY.md 
+*.csv
+*.tsv
