@@ -39,6 +39,9 @@ class Touch:
     t: float
     x: float
     y: float
+    diameter: float
+    velocity_before: tuple[float, float]
+    velocity_after: tuple[float, float]
     # None when somebody stood in front of the ball
     contact: Contact | None
     before: Flight
@@ -50,6 +53,9 @@ class Meeting:
     # Two flights that bump into each other at time `t`. Maybe a touch, maybe not yet
     before: Flight
     after: Flight
+    diameter: float
+    velocity_before: tuple[float, float]
+    velocity_after: tuple[float, float]
     t: float
     miss: float
 
@@ -68,7 +74,10 @@ def find_meeting(before: Flight, after: Flight) -> Meeting | None:
     t = float(times[distances.argmin()])
     miss = float(distances.min())
 
-    speed_change = np.linalg.norm(outgoing.velocity(t) - incoming.velocity(t))
+    velocity_before = incoming.velocity(t)
+    velocity_after = outgoing.velocity(t)
+
+    speed_change = np.linalg.norm(velocity_after - velocity_before)
     diameter = min(before.diameter, after.diameter)
 
     too_far_apart = miss > MAX_MISS_DIAMETERS * diameter
@@ -76,7 +85,12 @@ def find_meeting(before: Flight, after: Flight) -> Meeting | None:
     if too_far_apart or same_flight:
         return None
 
-    return Meeting(before, after, t, miss)
+    return Meeting(
+        before, after, diameter,
+        (float(velocity_before[0]), float(velocity_before[1])), # unpacked from numpy array to tuples
+        (float(velocity_after[0]), float(velocity_after[1])), # coz json does not like numpy
+        t, miss
+        )
 
 
 def ball_path(meeting: Meeting, frames: list[list[Blob]]) -> list[Blob]:
@@ -109,11 +123,19 @@ def measure_touch(meeting: Meeting, frames: list[list[Blob]]) -> Touch:
 
     # we know it happened, we just did not see it
     if longest_gap > MAX_BLIND_S:
-        return Touch(meeting.t, float(x), float(y), None, meeting.before, meeting.after)
+        return Touch(meeting.t, float(x), float(y),
+                    meeting.diameter,
+                    (float(meeting.velocity_before[0]), float(meeting.velocity_before[1])),
+                    (float(meeting.velocity_after[0]), float(meeting.velocity_after[1])),
+                    None, meeting.before, meeting.after)
 
     close = [blob for blob in path if abs(blob.t - meeting.t) <= MEASURED_SIDE_S]
     contact = measure_contact(close, meeting.t)
-    return Touch(contact.t, float(x), float(y), contact, meeting.before, meeting.after)
+    return Touch(contact.t, float(x), float(y),
+                meeting.diameter,
+                (meeting.velocity_before[0], meeting.velocity_before[1]),
+                (meeting.velocity_after[0], meeting.velocity_after[1]),
+                contact, meeting.before, meeting.after)
 
 
 def find_touches(flights: list[Flight], frames: list[list[Blob]]) -> list[Touch]:
