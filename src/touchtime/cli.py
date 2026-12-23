@@ -7,11 +7,11 @@ import argparse
 import csv
 from pathlib import Path
 
-from touchtime.bars import Bars
+from touchtime.detection.touches import Touch
 from touchtime.recording import touches_in_recording
 from touchtime.save import SaveFile
-from touchtime.summary import summary
-from touchtime.touches import Touch
+from touchtime.terminal.bars import Bars
+from touchtime.terminal.summary import summary
 from touchtime.video import duration
 
 COLUMNS = ("time_s", "duration_ms", "low_ms", "high_ms", "x", "y")

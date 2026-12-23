@@ -6,9 +6,9 @@ wait for it, so do not worry when they stand at zero for a while.
 
 from tqdm import tqdm
 
+from touchtime.detection.touches import Touch
 from touchtime.recording import STEPS, Step
 from touchtime.terminal.summary import live_stats
-from touchtime.detection.touches import Touch
 
 LABELS: dict[Step, str] = {
     "ball": "finding the ball",

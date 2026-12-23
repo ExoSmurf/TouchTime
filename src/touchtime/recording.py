@@ -15,10 +15,10 @@ from typing import Literal
 import cv2
 import numpy as np
 
-from touchtime.ball import empty_court, find_blobs
-from touchtime.flight import find_flights
+from touchtime.detection.ball import empty_court, find_blobs
+from touchtime.detection.flight import find_flights
+from touchtime.detection.touches import Touch, find_touches
 from touchtime.save import Piece, SaveFile
-from touchtime.touches import Touch, find_touches
 from touchtime.video import read_frames
 
 Step = Literal["ball", "flights", "touches"]

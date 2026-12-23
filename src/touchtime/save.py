@@ -9,9 +9,9 @@ from dataclasses import astuple
 from importlib.metadata import version
 from pathlib import Path
 
-from touchtime.contact import Contact
-from touchtime.flight import Flight
-from touchtime.touches import Touch
+from touchtime.detection.contact import Contact
+from touchtime.detection.flight import Flight
+from touchtime.detection.touches import Touch
 
 Piece = tuple[float, float]
 
@@ -56,12 +56,17 @@ def name(piece: Piece) -> str:
 
 def to_row(touch: Touch) -> list[float]:
     contact = astuple(touch.contact) if touch.contact else ()
-    return [touch.t, touch.x, touch.y, *contact]
+    return [touch.t, touch.x, touch.y, touch.diameter,
+            *touch.velocity_before, *touch.velocity_after, # unpacking from tuples to list
+            *contact]
 
 
 def to_touch(row: list[float]) -> Touch:
-    t, x, y, *numbers = row
+    t, x, y, diameter, before_x, before_y, after_x, after_y, *numbers = row
     contact = Contact(*numbers) if numbers else None
 
     # flights are big and only needed for drawing, so they do not get saved
-    return Touch(t, x, y, contact, before = Flight([]), after = Flight([]))
+    return Touch(t, x, y, diameter,
+                (before_x, before_y),
+                (after_x, after_y),
+                contact, before = Flight([]), after = Flight([]))
