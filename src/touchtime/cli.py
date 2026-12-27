@@ -20,7 +20,9 @@ COLUMNS = ("time_s", "duration_ms", "low_ms", "high_ms", "x", "y")
 
 def main() -> None:
     args = parse_arguments()
-    save = SaveFile(args.video, args.fresh)
+    save = SaveFile(args.video)
+    if args.fresh:
+        save.forget(args.start, args.end)
 
     touches: list[Touch] = []
     mistakes: list[Touch] = []
@@ -67,7 +69,7 @@ def parse_arguments() -> argparse.Namespace:
     )
     parser.add_argument("-o", "--output", type = Path, help = "save the touches to a TSV file")
     parser.add_argument(
-        "--fresh", action = "store_true", help = "ignore the save file and start over"
+        "--fresh", action = "store_true", help = "measure this part again, even if it is saved"
     )
     args = parser.parse_args()
 
@@ -84,7 +86,8 @@ def parse_arguments() -> argparse.Namespace:
 
 
 def describe(touch: Touch) -> str:
-    minutes, seconds = divmod(touch.t, 60)
+    # rounded first, otherwise 59.9997 turns into 00:60.000
+    minutes, seconds = divmod(round(touch.t, 3), 60)
     moment = f"{minutes:02.0f}:{seconds:06.3f}"
 
     contact = touch.contact

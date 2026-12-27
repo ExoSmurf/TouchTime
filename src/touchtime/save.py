@@ -6,7 +6,6 @@ match.mp4 gets match.touchtime.json. A whole match takes less space than one blu
 
 import json
 from dataclasses import astuple
-from importlib.metadata import version
 from pathlib import Path
 
 from touchtime.detection.contact import Contact
@@ -15,21 +14,37 @@ from touchtime.detection.touches import Touch
 
 Piece = tuple[float, float]
 
+# The last version of the program that measured things differently. Change it ONLY when the same
+# video gives other touches than before, because every older save goes to the bin
+RESULTS_SINCE = "0.3.1"
+
 
 class SaveFile:
-    def __init__(self, video: str, fresh: bool = False) -> None:
+    def __init__(self, video: str) -> None:
         self.path = Path(video).with_suffix(".touchtime.json")
-        # another video or another version of the program means other results, so we start over
+        # another video or another way of measuring means other results, so we start over
         self.made_from = {
-            "version": version("touchtime"),
+            "version": RESULTS_SINCE,
             "video_bytes": Path(video).stat().st_size,
         }
         self.pieces: dict[str, list[list[float]]] = {}
 
-        if self.path.exists() and not fresh:
-            saved = json.loads(self.path.read_text())
-            if saved["made_from"] == self.made_from:
-                self.pieces = saved["pieces"]
+        if self.path.exists():
+            try:
+                saved = json.loads(self.path.read_text())
+                if saved["made_from"] == self.made_from:
+                    self.pieces = saved["pieces"]
+            except (ValueError, KeyError, TypeError):
+                # somebody chewed on it. We start over, but maybe a human can still rescue it
+                self.path.replace(self.path.with_suffix(".damaged"))
+
+    def forget(self, start: float, end: float) -> None:
+        # only the pieces inside this range, the rest of the match took too long to throw away
+        start, end = (float(edge) for edge in name((start, end)).split("-"))
+        for piece in list(self.pieces):
+            piece_start, piece_end = (float(edge) for edge in piece.split("-"))
+            if start <= piece_start and piece_end <= end:
+                del self.pieces[piece]
 
     def load(self, piece: Piece) -> list[Touch] | None:
         rows = self.pieces.get(name(piece))
