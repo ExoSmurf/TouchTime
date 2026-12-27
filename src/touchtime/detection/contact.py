@@ -39,6 +39,10 @@ class Contact:
     duration_ms: float
     low_ms: float
     high_ms: float
+    
+    @property
+    def is_cut(self) -> bool:
+        return self.duration_ms >= MAX_DURATION_S * 1000
 
 
 def measure_contact(blobs: list[Blob], around: float) -> Contact:

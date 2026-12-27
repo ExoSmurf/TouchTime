@@ -95,6 +95,8 @@ def describe(touch: Touch) -> str:
         return f"{moment}  unknown (ball hidden)"
 
     possible = f"{contact.low_ms:.0f}-{contact.high_ms:.0f}"
+    if contact.is_cut:
+        return f"{moment}  {contact.duration_ms:3.0f}+ ms  (range {possible})"
     return f"{moment}  {contact.duration_ms:3.0f} ms  (range {possible})"
 
 
