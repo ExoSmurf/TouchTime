@@ -32,6 +32,7 @@ Every line on top is one touch:
 | `40 ms` | how long the ball was touched |
 | `range 28-52` | the real time is probably somewhere in here |
 | `unknown (ball hidden)` | there was a touch, but somebody stood in front of the ball |
+| `150+ ms` | longer than the program can measure, maybe somebody caught the ball |
 
 At the end:
 
@@ -58,7 +59,7 @@ Stopped halfway? Run the same command again and it continues. Progress lives nex
 |---|---|
 | `--start 423 --end 434` | only this part, in seconds |
 | `-o touches.tsv` | also save a table, hidden touches have `null` instead of a duration |
-| `--fresh` | ignore the save file and start over |
+| `--fresh` | measure this part again, even if it is saved |
 
 ## How it works
 
@@ -68,7 +69,8 @@ Stopped halfway? Run the same command again and it continues. Progress lives nex
 2. Join them into flights and keep those that fall like a ball.
 3. Where one flight turns into another, the ball was touched.
 4. The rounder that turn, the longer the touch.
-5. A small random forest decides if it was a player or just the floor, a shoe or dribbling.
+5. A tiny neural network finds the players around the ball.
+6. A small random forest decides if it was a player or just the floor, a shoe or dribbling.
 
 ### Is it the ball?
 
@@ -78,7 +80,7 @@ we know how many pixels make a meter, and so how fast a real ball should fall. A
 ![Path of the ball follows the curve of gravity, path of a hand stays flat](docs/gravity.svg)
 
 The allowed range is wide, because a ball that flies towards the camera seems to fall at a different speed.
-Some shoes get lucky and fit in, and that is one of the reasons for step 5.
+Some shoes get lucky and fit in, and that is one of the reasons for step 6.
 
 ### How long was the touch?
 
@@ -99,6 +101,15 @@ It assumes that hands push with the same force for the whole touch. Real hands d
 
 </details>
 
+### Was it a player?
+
+People play the ball with their arms, and the floor is next to their shoes. So the forest gets one very useful number:
+how high the ball was on the closest player, where 0 is the shoes and 1 is the top of the head. Half of the real touches
+were above 0.92, half of the mistakes below 0.07.
+
+It also knows how big the ball was and how it flew before and after. It does not know where in the picture it happened,
+because that would only teach it where one camera stood.
+
 ## Does it make sense?
 
 "Set" or "floor" is not something the program decides. We watched the clips and labelled them by hand, the program
@@ -115,8 +126,9 @@ number that says "this was a set".
 ## How sure are we?
 
 - **Is it a real touch?** We labelled 436 touches from two matches by hand. The forest learned on one match and was
-  tested on the other, which has a different camera. It was right 84% of the time. It lost 35 of 229 real touches and let
-  through 35 of 207 mistakes. The one in the program learned on both.
+  tested on the other, which has a different camera, and then the other way round. It was right 95% of the time. It lost
+  7 of 229 real touches and let through 16 of 207 mistakes. We picked what the forest looks at after seeing these results,
+  so a third match may go a bit worse. The one in the program learned on both.
 - **Does a round corner mean a longer touch?** We simulated 100 bounces that take no time at all, with the same noise as in
   the video. The longest came out at 32 ms, so a 70 ms set is not just noise.
 - **Are the milliseconds right?** We do not know yet. Nobody has compared them with a slow-motion camera. Comparing
@@ -126,5 +138,10 @@ number that says "this was a set".
 
 - The camera must not move and the ball must be yellow. 60 fps or more is best.
 - Durations are likely too short for now, so trust the range more than the number.
-- Bounces off the floor and dribbling before a serve are ignored, but some of them still slip through,
-  mostly with a camera angle the program has not seen before.
+- Bounces off the floor and dribbling before a serve are ignored, but some of them still slip through.
+- The program sees players, but does not know yet who touched the ball or for which team they play.
+
+## Thanks
+
+Players are found by [YOLOX-nano](https://github.com/Megvii-BaseDetection/YOLOX) from Megvii, used under the Apache 2.0
+license. A copy of it is [next to the weights](src/touchtime/network/yolox_LICENSE.txt).
