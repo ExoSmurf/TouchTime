@@ -7,12 +7,15 @@ match.mp4 gets match.touchtime.json. A whole match takes less space than one blu
 import json
 from dataclasses import astuple
 from pathlib import Path
+from typing import Any
 
 from touchtime.detection.contact import Contact
 from touchtime.detection.flight import Flight
+from touchtime.detection.players import Player
 from touchtime.detection.touches import Touch
 
 Piece = tuple[float, float]
+Row = list[Any]
 
 # The last version of the program that measured things differently. Change it ONLY when the same
 # video gives other touches than before, because every older save goes to the bin
@@ -27,7 +30,7 @@ class SaveFile:
             "version": RESULTS_SINCE,
             "video_bytes": Path(video).stat().st_size,
         }
-        self.pieces: dict[str, list[list[float]]] = {}
+        self.pieces: dict[str, list[Row]] = {}
 
         if self.path.exists():
             try:
@@ -69,14 +72,21 @@ def name(piece: Piece) -> str:
     return f"{start:.3f}-{end:.3f}"
 
 
-def to_row(touch: Touch) -> list[float]:
+def to_row(touch: Touch) -> Row:
     contact = astuple(touch.contact) if touch.contact else ()
+    players = [astuple(player) for player in touch.players]
     return [touch.t, touch.x, touch.y, touch.diameter,
             *touch.velocity_before, *touch.velocity_after, # unpacking from tuples to list
-            *contact]
+            *contact, players]
 
 
-def to_touch(row: list[float]) -> Touch:
+def to_touch(row: Row) -> Touch:
+    players: tuple[Player, ...] = ()
+
+    if isinstance(row[-1], list):
+        *row, boxes = row
+        players = tuple(Player(*box) for box in boxes)
+
     t, x, y, diameter, before_x, before_y, after_x, after_y, *numbers = row
     contact = Contact(*numbers) if numbers else None
 
@@ -84,4 +94,6 @@ def to_touch(row: list[float]) -> Touch:
     return Touch(t, x, y, diameter,
                 (before_x, before_y),
                 (after_x, after_y),
-                contact, before = Flight([]), after = Flight([]))
+                contact,
+                before = Flight([]), after = Flight([]),
+                players = players)

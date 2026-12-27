@@ -11,6 +11,7 @@ import numpy as np
 from touchtime.detection.ball import Blob
 from touchtime.detection.contact import Contact, measure_contact
 from touchtime.detection.flight import Flight
+from touchtime.detection.players import Player
 
 # How long the ball can hide between two flights
 MAX_HIDDEN_S = 0.35
@@ -40,12 +41,15 @@ class Touch:
     x: float
     y: float
     diameter: float
+
     velocity_before: tuple[float, float]
     velocity_after: tuple[float, float]
     # None when somebody stood in front of the ball
     contact: Contact | None
     before: Flight
     after: Flight
+
+    players: tuple[Player, ...] = ()
 
 
 @dataclass(frozen = True)
