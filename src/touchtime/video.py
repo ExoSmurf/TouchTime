@@ -9,6 +9,9 @@ from collections.abc import Iterator
 import av
 import numpy as np
 
+# Degrees, counterclockwise. This is how the video file and numpy both count
+QUARTER_TURN = 90
+
 
 def duration(path: str) -> float:
     with av.open(path) as container:
@@ -45,4 +48,12 @@ def read_frames(path: str, start: float, end: float) -> Iterator[tuple[float, np
 
             if frame.time >= start:
                 image = frame.to_ndarray(format = "bgr24")
-                yield frame.time, image.astype(np.uint8, copy = False)
+                yield frame.time, upright(image, frame.rotation)
+
+
+def upright(image: np.ndarray, rotation: int) -> np.ndarray:
+    # A phone held vertically saves the picture lying on its side, with a note "turn me by 90".
+    # Gravity only works downwards, so we better read that note
+    quarter_turns = round(rotation / QUARTER_TURN)
+    # OpenCV wants the pixels one after another in memory, rot90 alone does not care
+    return np.ascontiguousarray(np.rot90(image, quarter_turns)).astype(np.uint8, copy = False)
