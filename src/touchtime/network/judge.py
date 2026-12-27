@@ -1,11 +1,13 @@
 """Was it a player, or just the floor again?
 
 Here lives a random forest that saw a few hundred touches labelled by hand. It does not look at
-the picture, only at where the ball was, how big it was and how it changed its flight.
+the picture, only at how high the ball was next to the closest player, how big it was and how it
+changed its flight.
 
 It was trained by training/judge.py, here we only load it and ask.
 """
 
+from math import nan
 from pathlib import Path
 
 import joblib
@@ -30,11 +32,17 @@ def features(touch: Touch) -> list[float]:
     after_x, after_y = touch.velocity_after
 
     return [
-        touch.x,
-        touch.y,
+        height_on_player(touch),
         touch.diameter,
         before_x / touch.diameter,
         before_y / touch.diameter,
         after_x / touch.diameter,
         after_y / touch.diameter,
     ]
+
+
+def height_on_player(touch: Touch) -> float:
+    if not touch.players:
+        return nan
+    nearest = min(touch.players, key = lambda p: p.distance_to(touch.x, touch.y))
+    return nearest.height_of(touch.y)
