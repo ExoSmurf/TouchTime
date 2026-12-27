@@ -19,7 +19,7 @@ Row = list[Any]
 
 # The last version of the program that measured things differently. Change it ONLY when the same
 # video gives other touches than before, because every older save goes to the bin
-RESULTS_SINCE = "0.3.1"
+RESULTS_SINCE = "0.4.0"
 
 
 class SaveFile:

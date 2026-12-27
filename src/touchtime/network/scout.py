@@ -16,6 +16,8 @@ MIN_SURE = 0.3
 MAX_OVERLAP = 0.5
 STEPS_PX = (8, 16, 32)
 
+CROP_PX = 640
+
 WEIGHTS = Path(__file__).with_name("yolox_nano.onnx")
 
 
@@ -66,3 +68,18 @@ class Scout:
                 Player(left = left, top = top, right = left + width, bottom = top + height)
             )
         return players
+
+    def players_around(self, image: np.ndarray, x: float, y: float) -> tuple[Player, ...]:
+        top = round(max(0, min(y - CROP_PX / 2, image.shape[0] - CROP_PX)))
+        left = round(max(0, min(x - CROP_PX / 2, image.shape[1] - CROP_PX)))
+
+        crop = image[top : top + CROP_PX, left : left + CROP_PX]
+        return tuple(
+            Player(
+                left = left + player.left,
+                top = top + player.top,
+                right = left + player.right,
+                bottom = top + player.bottom,
+            )
+            for player in self.players_in(crop)
+        )

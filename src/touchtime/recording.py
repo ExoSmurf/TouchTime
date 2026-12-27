@@ -5,6 +5,7 @@ Each piece gets its own empty court. If somebody turns off the lights, only that
 
 from collections.abc import Callable, Iterator
 from contextlib import suppress
+from dataclasses import replace
 from itertools import pairwise
 from multiprocessing import get_context
 from os import cpu_count
@@ -18,6 +19,7 @@ import numpy as np
 from touchtime.detection.ball import empty_court, find_blobs
 from touchtime.detection.flight import find_flights
 from touchtime.detection.touches import Touch, find_touches
+from touchtime.network.scout import Scout
 from touchtime.save import Piece, SaveFile
 from touchtime.video import read_frames
 
@@ -115,4 +117,17 @@ def touches_in_piece(
 
     touches = find_touches(flights, frames)
     progress.put(("touches", end - start))
-    return [touch for touch in touches if start <= touch.t < end]
+
+    mine = [touch for touch in touches if start <= touch.t < end]
+
+    return with_players(path, mine)
+
+
+def with_players(path: str, touches: list[Touch]) -> list[Touch]:
+    scout = Scout()
+
+    result = []
+    for touch in touches:
+        _, image = next(read_frames(path, touch.t, touch.t + 1))
+        result.append(replace(touch, players = scout.players_around(image, touch.x, touch.y)))
+    return result
